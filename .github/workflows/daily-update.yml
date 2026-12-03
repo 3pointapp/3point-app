@@ -10,6 +10,11 @@ on:
         description: 'Seasons to re-scrape (space separated, e.g. "2025-26 2026-27"). Blank = current season only.'
         required: false
         default: ''
+      recompute:
+        description: 'Recalculate all metrics from stored data without calling NBA.com (after a formula change)'
+        type: boolean
+        required: false
+        default: false
       raw_file:
         description: 'Optional: JSON file in the repo with NBA.com responses captured from a browser (used instead of calling NBA.com)'
         required: false
@@ -41,8 +46,11 @@ jobs:
         env:
           SEASONS: ${{ github.event.inputs.seasons }}
           RAW_FILE: ${{ github.event.inputs.raw_file }}
+          RECOMPUTE: ${{ github.event.inputs.recompute }}
         run: |
-          if [ -n "$RAW_FILE" ]; then
+          if [ "$RECOMPUTE" = "true" ]; then
+            python scrape_multi_season.py --recompute
+          elif [ -n "$RAW_FILE" ]; then
             python scrape_multi_season.py --raw "$RAW_FILE"
           elif [ -n "$SEASONS" ]; then
             python scrape_multi_season.py --seasons $SEASONS
