@@ -1,10 +1,8 @@
 name: Daily data update
 
 on:
-  # 10:17 UTC = 5:17am ET, after the night's games are final.
-  # Runs October through April only (regular season).
-  schedule:
-    - cron: '17 10 * 10-12,1-4 *'
+  # No daily schedule: NBA.com blocks GitHub's servers, so scheduled scrapes always failed.
+  # To refresh, capture NBA.com data from a browser and run manually with raw_file.
   # "Run workflow" button on the Actions tab, with optional seasons
   workflow_dispatch:
     inputs:
