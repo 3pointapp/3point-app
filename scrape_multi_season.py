@@ -183,8 +183,9 @@ def calculate_stats_for_players(all_players, season_label_str):
         # 3PES = [(3P%OE × 3PM) / (1 + 0.01 × 3PA)] / 10
         data['3pes'] = round(((oe_total * data['total_3pm']) / (1 + 0.01 * data['total_3pa'])) / 10, 2)
 
-        # 3PAA = 3P%OE × 3PM
-        data['3paa'] = round(oe_total * data['total_3pm'], 2)
+        # 3PAA = extra points vs. an average shooter taking the same shots
+        #      = (3PM - expected 3PM) x 3 = 3P%OE/100 x 3PA x 3
+        data['3paa'] = round(oe_total / 100 * data['total_3pa'] * 3, 1)
 
     final_data.sort(key=lambda x: x['3p_pct_oe'], reverse=True)
     return final_data, league_averages
@@ -238,12 +239,40 @@ def load_existing():
     return data
 
 
+def recompute_all():
+    """Re-run the metric math on every stored season using the saved makes/attempts.
+    No NBA.com calls; 'last updated' stays the date the data was actually scraped."""
+    with open(DATA_FILE, 'r', encoding='utf-8') as f:
+        stored = json.load(f)
+    stored.pop('Career', None)
+    keep = ['player', 'player_id', 'team'] + [f'{l}_{s}' for l in LABELS for s in ('3pm', '3pa')]
+    all_season_data = {}
+    for season, players in stored.items():
+        raw = {p['player']: {k: p[k] for k in keep if k in p} for p in players}
+        all_season_data[season], _ = calculate_stats_for_players(raw, season)
+        print(f"  ✓ {season}: recalculated {len(all_season_data[season])} players")
+    career_data = calculate_career_stats(all_season_data)
+    combined = {'Career': career_data}
+    for s in stored:
+        combined[s] = all_season_data[s]
+    tmp = DATA_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(combined, f, indent=2)
+    os.replace(tmp, DATA_FILE)
+    print(f"✓ Recalculated metrics saved to {DATA_FILE}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scrape NBA.com defender-distance 3PT data")
     parser.add_argument('--full', action='store_true', help='re-scrape every season since 2013-14')
     parser.add_argument('--seasons', nargs='+', help='specific seasons to re-scrape, e.g. 2025-26 2026-27')
     parser.add_argument('--raw', help='read NBA.com responses from this JSON file instead of calling the API')
+    parser.add_argument('--recompute', action='store_true', help='recalculate all metrics from the stored makes/attempts (no API calls)')
     args = parser.parse_args()
+
+    if args.recompute:
+        recompute_all()
+        return
 
     if args.raw:
         global RAW_DATA

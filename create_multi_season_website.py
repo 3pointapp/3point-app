@@ -480,7 +480,7 @@ html_template = '''<!DOCTYPE html>
                         <th class="sortable" data-column="player" rowspan="2" title="Player Name">Player</th>
                         <th class="sortable stat-value" data-column="3pes" rowspan="2" style="background-color: #e1f5fe; font-weight: bold;" title="3-Point Efficiency Score - Ranks how good a 3-point shooter was for that season. Combines accuracy, shot difficulty, and volume. Legendary: 30+, Elite: 20-30, Good: 10-20">3PES</th>
                         <th class="sortable stat-value" data-column="3p_pct_oe" rowspan="2" style="background-color: #fff9c4; font-weight: bold;" title="3-Point % Over Expected - How much better/worse a player shoots vs league average, weighted by their shot distribution. Accounts for shot difficulty">3P%OE</th>
-                        <th class="sortable stat-value" data-column="3paa" rowspan="2" style="background-color: #f3e5f5; font-weight: bold;" title="3-Point Above Average - Total extra points this player scored (vs league average shooter) from 3-pointers. Calculated as 3P%OE × 3PM. Higher = more total value added">3PAA</th>
+                        <th class="sortable stat-value" data-column="3paa" rowspan="2" style="background-color: #f3e5f5; font-weight: bold;" title="3-Point Above Average - Extra points scored from three vs. a league-average shooter taking the same shots (same defender distances). = 3P%OE x 3PA x 3. +100 = 100 more points than expected; 0 = average; negative = below average.">3PAA</th>
                         <th class="sortable stat-value" data-column="total_3pm" rowspan="2" title="Total 3-pointers made">Total<br>3PM</th>
                         <th class="sortable stat-value" data-column="total_3pa" rowspan="2" title="Total 3-point attempts - Minimum 82 for single season, 250 3PM for career">Total<br>3PA</th>
                         <th class="group-header very-tight" colspan="4" title="Shots with defender 0-2 feet away - Most difficult shots">Very Tight (0-2 ft)</th>
@@ -512,7 +512,7 @@ html_template = '''<!DOCTYPE html>
         </div>
 
         <div class="footer">
-            Click column headers to sort | 3P%OE = 3-Point % Over Expected | 3PAA = 3-Point Above Average (total impact) | 3PES = 3-Point Efficiency Score (volume-adjusted)
+            Click column headers to sort | 3P%OE = 3-Point % Over Expected | 3PAA = 3-Point Above Average (extra points vs. an average shooter) | 3PES = 3-Point Efficiency Score (volume-adjusted)
         </div>
         </div>
 
@@ -551,7 +551,7 @@ html_template = '''<!DOCTYPE html>
                 <div id="metrics-viz" class="viz-panel">
                     <canvas id="metricsChart"></canvas>
                     <div class="viz-info">
-                        <strong>What to look for:</strong> 3PAA (X) rewards total value. 3PES (Y) penalizes volume. Top-right = Elite in both. Above trendline = exceptional efficiency despite volume.
+                        <strong>What to look for:</strong> 3PAA (X) = total extra points from three vs. an average shooter, so it grows with both accuracy and volume. 3PES (Y) = volume-adjusted efficiency score. Top-right = elite in both. Above trendline = higher efficiency score than their total points added would suggest.
                     </div>
                 </div>
                 <div id="efficiency-viz" class="viz-panel">
@@ -569,7 +569,7 @@ html_template = '''<!DOCTYPE html>
                 <div id="cumulative-viz" class="viz-panel">
                     <canvas id="cumulativeChart"></canvas>
                     <div class="viz-info">
-                        <strong>What to look for:</strong> Steeper slopes = more value per season. Young players with steep slopes catching veterans. Flat lines = injuries/decline. Hover to identify.
+                        <strong>What to look for:</strong> Running total of 3PAA (extra points from three vs. an average shooter) across qualified seasons. Steeper slopes = more points added per season. Young players with steep slopes catching veterans. Flat lines = injuries/decline. Hover to identify.
                     </div>
                 </div>
             </div>
@@ -659,7 +659,7 @@ html_template = '''<!DOCTYPE html>
                     <div style="background: #f3e5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #9C27B0;">
                         <h3 style="font-size: 18px; margin-bottom: 10px; color: #1a365d;">3PAA (3-Point Above Average)</h3>
                         <p style="font-size: 15px; line-height: 1.6; color: #333;">
-                            Quantifies total value added from three-point shooting. Calculated as 3P%OE multiplied by three-pointers made, representing the cumulative extra points a player generates compared to an average shooter taking the same shots. A 3PAA of +150 means the player scored 150 more points from three than expected.
+                            The total extra points a player scored from three compared to a league-average shooter taking the exact same shots (same number of attempts, same defender distances). Calculated as points scored from three minus points expected: (3PM &times; 3) &minus; (expected 3P% &times; 3PA &times; 3), which equals 3P%OE &times; 3PA &times; 3. A 3PAA of +150 means the player scored 150 more points from three than an average shooter would have; 0 is exactly average, and a negative number means points lost. Unlike 3P%OE (a per-shot rate), 3PAA is a total, so it rewards both accuracy and volume.
                         </p>
                     </div>
                     
@@ -742,6 +742,11 @@ html_template = '''<!DOCTYPE html>
         const LATEST_SEASON = "''' + latest_season + '''";
         const LATEST_SEASON_QUAL = ''' + str(latest_qual) + ''';
         // 82 3PA for completed seasons; pro-rated for the season in progress
+        // 3PAA is in points: show as a signed whole number (e.g. +302, -15)
+        function fmtPAA(v) {
+            const r = Math.round(Number(v) || 0);
+            return (r > 0 ? '+' : '') + r;
+        }
         function seasonQualMin(season) {
             return season === LATEST_SEASON ? LATEST_SEASON_QUAL : 82;
         }
@@ -988,7 +993,7 @@ html_template = '''<!DOCTYPE html>
                         <div><strong>Career 3PM:</strong> ${safeValue(player, 'total_3pm', 0)}</div>
                         <div><strong>Career 3PA:</strong> ${safeValue(player, 'total_3pa', 0)}</div>
                         <div style="font-size: 16px; color: #2196F3;"><strong>3P%OE:</strong> ${safeValue(player, '3p_pct_oe', 0) >= 0 ? '+' : ''}${safeValue(player, '3p_pct_oe', 0).toFixed(2)}%</div>
-                        <div style="font-size: 16px; color: #9C27B0;"><strong>3PAA:</strong> ${safeValue(player, '3paa', 0).toFixed(2)}</div>
+                        <div style="font-size: 16px; color: #9C27B0;"><strong>3PAA:</strong> ${fmtPAA(safeValue(player, '3paa', 0))} pts</div>
                         <div style="font-size: 16px; color: #00BCD4;"><strong>3PES:</strong> ${safeValue(player, '3pes', 0).toFixed(2)}</div>
                     </div>
                 </div>
@@ -1173,7 +1178,7 @@ html_template = '''<!DOCTYPE html>
                             <th title="Season or Career totals">Season</th>
                             <th class="stat-col" title="3-Point Efficiency Score - Ranks how good a 3-point shooter was for that season. Combines accuracy, shot difficulty, and volume. Legendary: 30+, Elite: 20-30, Good: 10-20">3PES</th>
                             <th class="stat-col" title="3-Point % Over Expected - Weighted by shot difficulty">3P%OE</th>
-                            <th class="stat-col" title="3-Point Above Average - Total extra points scored (vs league average) from 3-pointers">3PAA</th>
+                            <th class="stat-col" title="3-Point Above Average - Extra points scored from three vs. a league-average shooter taking the same shots (same defender distances). = 3P%OE x 3PA x 3. +100 = 100 more points than expected; 0 = average; negative = below average.">3PAA</th>
                             <th class="stat-col" title="3-pointers made">3PM</th>
                             <th class="stat-col" title="3-point attempts">3PA</th>
                             <th class="stat-col" title="3P% when defender 0-2 feet away">VT%</th>
@@ -1195,7 +1200,7 @@ html_template = '''<!DOCTYPE html>
                             ${rankText}
                         </td>
                         <td class="stat-col">${safeValue(s, '3p_pct_oe', 0) >= 0 ? '+' : ''}${safeValue(s, '3p_pct_oe', 0).toFixed(2)}%</td>
-                        <td class="stat-col">${safeValue(s, '3paa', 0).toFixed(2)}</td>
+                        <td class="stat-col">${fmtPAA(safeValue(s, '3paa', 0))}</td>
                         <td class="stat-col">${safeValue(s, 'total_3pm', 0)}</td>
                         <td class="stat-col">${safeValue(s, 'total_3pa', 0)}</td>
                         <td class="stat-col">${safeValue(s, 'very_tight_3p_pct', 0).toFixed(1)}%</td>
@@ -1217,7 +1222,7 @@ html_template = '''<!DOCTYPE html>
                             ${careerRankText}
                         </td>
                         <td class="stat-col">${safeValue(careerPlayer, '3p_pct_oe', 0) >= 0 ? '+' : ''}${safeValue(careerPlayer, '3p_pct_oe', 0).toFixed(2)}%</td>
-                        <td class="stat-col">${safeValue(careerPlayer, '3paa', 0).toFixed(2)}</td>
+                        <td class="stat-col">${fmtPAA(safeValue(careerPlayer, '3paa', 0))}</td>
                         <td class="stat-col">${safeValue(careerPlayer, 'total_3pm', 0)}</td>
                         <td class="stat-col">${safeValue(careerPlayer, 'total_3pa', 0)}</td>
                         <td class="stat-col">${safeValue(careerPlayer, 'very_tight_3p_pct', 0).toFixed(1)}%</td>
@@ -1298,7 +1303,7 @@ html_template = '''<!DOCTYPE html>
                     </td>
                     <td class="stat-value" style="background-color: #e1f5fe; font-weight: bold;">${pes.toFixed(2)}</td>
                     <td class="stat-value" style="background-color: #fff9c4; font-weight: bold;">${oe >= 0 ? '+' : ''}${oe.toFixed(2)}%</td>
-                    <td class="stat-value" style="background-color: #f3e5f5; font-weight: bold;">${paa.toFixed(2)}</td>
+                    <td class="stat-value" style="background-color: #f3e5f5; font-weight: bold;">${fmtPAA(paa)}</td>
                     <td class="stat-value">${total3pm}</td>
                     <td class="stat-value">${total3pa}</td>
                     <td class="stat-value very-tight">${vt3pm}</td>
@@ -1770,7 +1775,7 @@ html_template = '''<!DOCTYPE html>
                     plugins: {
                         title: {
                             display: true,
-                            text: isMobile() ? '3PAA vs 3PES' : `3PAA (Total Value) vs 3PES (Volume-Adjusted) - ${currentVizSeason}`,
+                            text: isMobile() ? '3PAA vs 3PES' : `3PAA (Extra Points vs. Average) vs 3PES (Volume-Adjusted) - ${currentVizSeason}`,
                             font: { size: mobileOpts.titleSize }
                         },
                         legend: {
@@ -1783,7 +1788,7 @@ html_template = '''<!DOCTYPE html>
                                     const point = context.raw;
                                     return [
                                         point.label,
-                                        `3PAA: ${point.x.toFixed(2)}`,
+                                        `3PAA: ${fmtPAA(point.x)} pts`,
                                         `3PES: ${point.y.toFixed(2)}`
                                     ];
                                 }
@@ -1794,7 +1799,7 @@ html_template = '''<!DOCTYPE html>
                         x: { 
                             title: { 
                                 display: true, 
-                                text: isMobile() ? '3PAA' : '3PAA (3-Point Above Average)',
+                                text: isMobile() ? '3PAA (pts)' : '3PAA (extra points vs. average shooter)',
                                 font: { size: mobileOpts.axisTitleSize }
                             },
                             ticks: { font: { size: mobileOpts.axisLabelSize } }
@@ -2148,7 +2153,7 @@ html_template = '''<!DOCTYPE html>
                     plugins: {
                         title: {
                             display: true,
-                            text: 'Cumulative 3PAA Over Career (Top 25 Career Leaders)',
+                            text: 'Cumulative 3PAA (Extra Points vs. Average) Over Career (Top 25 Career Leaders)',
                             font: { size: 16 }
                         },
                         tooltip: {
@@ -2163,7 +2168,7 @@ html_template = '''<!DOCTYPE html>
                                     return `${year}-${(year + 1).toString().slice(2)}`;
                                 },
                                 label: function(context) {
-                                    return `${context.dataset.label}: ${context.parsed.y.toFixed(1)}`;
+                                    return `${context.dataset.label}: ${fmtPAA(context.parsed.y)} pts`;
                                 }
                             }
                         },
@@ -2186,7 +2191,7 @@ html_template = '''<!DOCTYPE html>
                             }
                         },
                         y: {
-                            title: { display: true, text: 'Cumulative 3PAA' },
+                            title: { display: true, text: 'Cumulative 3PAA (extra points)' },
                             beginAtZero: true
                         }
                     }
