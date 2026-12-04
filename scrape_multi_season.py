@@ -19,6 +19,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -180,8 +181,9 @@ def calculate_stats_for_players(all_players, season_label_str):
 
         data['3p_pct_oe'] = round(oe_total, 2)
 
-        # 3PES = [(3P%OE × 3PM) / (1 + 0.01 × 3PA)] / 10
-        data['3pes'] = round(((oe_total * data['total_3pm']) / (1 + 0.01 * data['total_3pa'])) / 10, 2)
+        # 3PES = 3P%OE x sqrt(3PA) / 10
+        # (proportional to how many standard errors above an average shooter he shot)
+        data['3pes'] = round(oe_total * math.sqrt(data['total_3pa']) / 10, 2)
 
         # 3PAA = extra points vs. an average shooter taking the same shots
         #      = (3PM - expected 3PM) x 3 = 3P%OE/100 x 3PA x 3

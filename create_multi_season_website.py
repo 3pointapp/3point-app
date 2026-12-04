@@ -478,7 +478,7 @@ html_template = '''<!DOCTYPE html>
                     <tr>
                         <th class="sortable" data-column="rank" rowspan="2" title="Rank by 3PES">#</th>
                         <th class="sortable" data-column="player" rowspan="2" title="Player Name">Player</th>
-                        <th class="sortable stat-value" data-column="3pes" rowspan="2" style="background-color: #e1f5fe; font-weight: bold;" title="3-Point Efficiency Score - Ranks how good a 3-point shooter was for that season. Combines accuracy, shot difficulty, and volume. Legendary: 30+, Elite: 20-30, Good: 10-20">3PES</th>
+                        <th class="sortable stat-value" data-column="3pes" rowspan="2" style="background-color: #e1f5fe; font-weight: bold;" title="3-Point Efficiency Score - How convincingly a player out-shot an average shooter on the same shots: 3P%OE x square root of 3PA / 10. Rewards accuracy and volume, with accuracy counting more than in 3PAA. Season: Legendary 25+, Elite 15-25, Good 10-15. Career: Legendary 50+, Elite 35-50, Good 25-35.">3PES</th>
                         <th class="sortable stat-value" data-column="3p_pct_oe" rowspan="2" style="background-color: #fff9c4; font-weight: bold;" title="3-Point % Over Expected - How much better/worse a player shoots vs league average, weighted by their shot distribution. Accounts for shot difficulty">3P%OE</th>
                         <th class="sortable stat-value" data-column="3paa" rowspan="2" style="background-color: #f3e5f5; font-weight: bold;" title="3-Point Above Average - Extra points scored from three vs. a league-average shooter taking the same shots (same defender distances). = 3P%OE x 3PA x 3. +100 = 100 more points than expected; 0 = average; negative = below average.">3PAA</th>
                         <th class="sortable stat-value" data-column="total_3pm" rowspan="2" title="Total 3-pointers made">Total<br>3PM</th>
@@ -512,7 +512,7 @@ html_template = '''<!DOCTYPE html>
         </div>
 
         <div class="footer">
-            Click column headers to sort | 3P%OE = 3-Point % Over Expected | 3PAA = 3-Point Above Average (extra points vs. an average shooter) | 3PES = 3-Point Efficiency Score (volume-adjusted)
+            Click column headers to sort | 3P%OE = 3-Point % Over Expected | 3PAA = 3-Point Above Average (extra points vs. an average shooter) | 3PES = 3-Point Efficiency Score (accuracy + volume)
         </div>
         </div>
 
@@ -551,7 +551,7 @@ html_template = '''<!DOCTYPE html>
                 <div id="metrics-viz" class="viz-panel">
                     <canvas id="metricsChart"></canvas>
                     <div class="viz-info">
-                        <strong>What to look for:</strong> 3PAA (X) = total extra points from three vs. an average shooter, so it grows with both accuracy and volume. 3PES (Y) = volume-adjusted efficiency score. Top-right = elite in both. Above trendline = higher efficiency score than their total points added would suggest.
+                        <strong>What to look for:</strong> 3PAA (X) = total extra points from three vs. an average shooter, so it grows with both accuracy and volume. 3PES (Y) = 3P%OE weighted by the square root of attempts, so accuracy counts for more than in 3PAA. Top-right = elite in both. Above trendline = more accurate than their total points added alone would suggest; below = value driven more by volume.
                     </div>
                 </div>
                 <div id="efficiency-viz" class="viz-panel">
@@ -640,12 +640,14 @@ html_template = '''<!DOCTYPE html>
                     <div style="background: #e1f5fe; padding: 20px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #2196F3;">
                         <h3 style="font-size: 18px; margin-bottom: 10px; color: #1a365d;">3PES (3-Point Efficiency Score)</h3>
                         <p style="font-size: 15px; line-height: 1.6; color: #333; margin-bottom: 10px;">
-                            A volume-adjusted metric that ranks overall 3-point shooting performance by combining accuracy, shot difficulty, and total output. Higher scores indicate more efficient, high-volume shooters. 3PES can be used to determine the best three-point shooter for a given season or across an entire career.
+                            Our overall ranking of three-point shooters. 3PES measures how convincingly a player out-shot a league-average shooter taking the same shots: 3P%OE multiplied by the square root of three-point attempts, divided by 10. Accuracy and volume both raise the score, but accuracy counts for more than in 3PAA. A +8% shooter on 400 attempts outscores a +4% shooter on 1,000, while a +10% shooter on 800 attempts outscores a +12% shooter on 300. Below-average shooters score negative. 3PES can be used to determine the best three-point shooter for a given season or across an entire career.
+                        </p>
+                        <p style="font-size: 15px; line-height: 1.6; color: #333; margin-bottom: 6px;">
+                            Because the score grows with attempts, careers and single seasons have separate tiers:
                         </p>
                         <ul style="font-size: 15px; line-height: 1.6; color: #333; list-style-position: inside;">
-                            <li><strong>Legendary:</strong> 30+</li>
-                            <li><strong>Elite:</strong> 20-30</li>
-                            <li><strong>Good:</strong> 10-20</li>
+                            <li><strong>Single season:</strong> Legendary 25+ &middot; Elite 15-25 &middot; Good 10-15</li>
+                            <li><strong>Career:</strong> Legendary 50+ &middot; Elite 35-50 &middot; Good 25-35</li>
                         </ul>
                     </div>
                     
@@ -1176,7 +1178,7 @@ html_template = '''<!DOCTYPE html>
                     <thead>
                         <tr>
                             <th title="Season or Career totals">Season</th>
-                            <th class="stat-col" title="3-Point Efficiency Score - Ranks how good a 3-point shooter was for that season. Combines accuracy, shot difficulty, and volume. Legendary: 30+, Elite: 20-30, Good: 10-20">3PES</th>
+                            <th class="stat-col" title="3-Point Efficiency Score - How convincingly a player out-shot an average shooter on the same shots: 3P%OE x square root of 3PA / 10. Rewards accuracy and volume, with accuracy counting more than in 3PAA. Season: Legendary 25+, Elite 15-25, Good 10-15. Career: Legendary 50+, Elite 35-50, Good 25-35.">3PES</th>
                             <th class="stat-col" title="3-Point % Over Expected - Weighted by shot difficulty">3P%OE</th>
                             <th class="stat-col" title="3-Point Above Average - Extra points scored from three vs. a league-average shooter taking the same shots (same defender distances). = 3P%OE x 3PA x 3. +100 = 100 more points than expected; 0 = average; negative = below average.">3PAA</th>
                             <th class="stat-col" title="3-pointers made">3PM</th>
@@ -1775,7 +1777,7 @@ html_template = '''<!DOCTYPE html>
                     plugins: {
                         title: {
                             display: true,
-                            text: isMobile() ? '3PAA vs 3PES' : `3PAA (Extra Points vs. Average) vs 3PES (Volume-Adjusted) - ${currentVizSeason}`,
+                            text: isMobile() ? '3PAA vs 3PES' : `3PAA (Extra Points vs. Average) vs 3PES (Accuracy + Volume) - ${currentVizSeason}`,
                             font: { size: mobileOpts.titleSize }
                         },
                         legend: {
